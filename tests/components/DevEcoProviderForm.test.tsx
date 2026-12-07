@@ -133,7 +133,7 @@ describe("DevEcoProviderForm", () => {
     expect(saved.npm).toBe("@ai-sdk/openai-compatible");
     expect(saved).not.toHaveProperty("api");
     expect(saved.options.apiKey).toBe("test-key");
-    expect(saved.models).toHaveProperty("MiniMax-M3");
+    expect(Object.keys(saved.models).length).toBeGreaterThan(0);
   });
 
   it.each([

@@ -248,6 +248,7 @@ pub fn remove_provider(id: &str) -> Result<(), AppError> {
     write_config_to_path_with_contents(&path, &config).map(|_| ())
 }
 
+#[allow(dead_code)]
 pub fn get_typed_providers() -> Result<IndexMap<String, DevEcoProviderConfig>, AppError> {
     let providers = get_providers()?;
     let mut result = IndexMap::new();
