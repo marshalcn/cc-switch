@@ -39,10 +39,11 @@ function realNode() {
   const candidates = [
     process.env.PnpmNodePath,
     process.env.NODE_BINARY,
-    process.execPath,
     "C:\\Program Files\\nodejs\\node.exe",
+    "D:\\Program Files\\nodejs\\node.exe",
     "/usr/local/bin/node",
     "/usr/bin/node",
+    process.execPath,
   ];
   for (const candidate of candidates) {
     if (!candidate) continue;
@@ -57,11 +58,31 @@ const node = realNode();
 
 // Forward everything after the script name; `--` keeps tauri's own flags intact.
 const args = process.argv.slice(2);
-const result = spawnSync(node, [tauriEntry, "build", ...args], {
-  stdio: "inherit",
-  cwd: repoRoot,
-  env: process.env,
-});
+
+// On Windows the MSVC toolchain (cl.exe / link.exe) is only on PATH inside a
+// Developer Prompt. Tauri's build compiles C dependencies (aws-lc-sys), so
+// without vcvars64 cargo fails with "failed to find tool cl.exe". Capture the
+// environment from vcvars64.bat and merge it in when available.
+const VCVARS = process.env.VCVARS64 ||
+  "C:\\Program Files (x86)\\Microsoft Visual Studio\\2022\\BuildTools\\VC\\Auxiliary\\Build\\vcvars64.bat";
+function msvcAvailable() { return fsExists(VCVARS); }
+function fsExists(p) {
+  try { require("node:fs").accessSync(p); return true; } catch { return false; }
+}
+
+let result;
+if (process.platform === "win32" && msvcAvailable()) {
+  // One cmd invocation through vcvars64.bat also sets INCLUDE/LIB/etc., not just PATH.
+  const entry = tauriEntry;
+  const cmd = `call "${VCVARS}" >nul && cd /d "${repoRoot}" && "${node}" "${entry}" build ${args.join(" ")}`;
+  result = spawnSync(cmd, { shell: true, stdio: "inherit", cwd: repoRoot, env: process.env });
+} else {
+  result = spawnSync(node, [tauriEntry, "build", ...args], {
+    stdio: "inherit",
+    cwd: repoRoot,
+    env: process.env,
+  });
+}
 
 if (result.error) {
   console.error(result.error.message);
